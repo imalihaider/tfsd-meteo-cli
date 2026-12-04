@@ -1,7 +1,9 @@
 import argparse
+import logging
 import sys
 from pathlib import Path
 
+import httpx
 from rich.console import Console
 from rich.table import Table
 
@@ -11,6 +13,19 @@ from meteo_cli.analyzer import (
     load_sample_forecast,
     summarize_forecast,
 )
+
+logger = logging.getLogger(__name__)
+
+
+def configure_logging(level: int = logging.DEBUG) -> None:
+    root = logging.getLogger()
+    root.setLevel(level)
+    if not root.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(
+            logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+        )
+        root.addHandler(handler)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -26,12 +41,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="Use offline sample data instead of calling Open-Meteo",
     )
     parser.add_argument("--csv", type=Path, help="Optional CSV export path")
+    parser.add_argument(
+        "--log-level",
+        default="INFO",
+        choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
+        help="Minimum logging severity level",
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    configure_logging(getattr(logging, args.log_level))
     console = Console()
 
     try:
@@ -40,9 +62,14 @@ def main(argv: list[str] | None = None) -> int:
         else:
             city_name, forecasts = fetch_forecast(args.city, days=args.days)
         summary = summarize_forecast(city_name, forecasts)
-    except Exception as exc:
+    except ValueError as exc:
+        logger.error("Validation error while analyzing forecast: %s", exc)
         console.print(f"[red]Error:[/red] {exc}")
         return 1
+    except httpx.HTTPError as exc:
+        logger.critical("Unrecoverable upstream weather API failure: %s", exc)
+        console.print(f"[red]Network failure:[/red] {exc}")
+        return 2
 
     table = Table(title=f"Forecast for {summary.city}")
     table.add_column("Date")

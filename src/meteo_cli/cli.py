@@ -1,3 +1,5 @@
+"""Command-line entry point for meteo-cli."""
+
 import argparse
 import logging
 import sys
@@ -18,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 
 def configure_logging(level: int = logging.DEBUG) -> None:
+    """Attach a timestamped console handler to the root logger."""
     root = logging.getLogger()
     root.setLevel(level)
     if not root.handlers:
@@ -29,6 +32,7 @@ def configure_logging(level: int = logging.DEBUG) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Construct the CLI argument parser."""
     parser = argparse.ArgumentParser(
         prog="meteo-cli",
         description="Analyze multi-day weather forecasts.",
@@ -51,6 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the CLI workflow and return a process exit code."""
     parser = build_parser()
     args = parser.parse_args(argv)
     configure_logging(getattr(logging, args.log_level))

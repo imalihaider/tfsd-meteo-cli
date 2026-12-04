@@ -1,3 +1,5 @@
+"""Core data models, Open-Meteo API client, forecast analytics, and CSV export."""
+
 import csv
 import logging
 from dataclasses import dataclass
@@ -13,6 +15,8 @@ FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 
 @dataclass
 class DailyForecast:
+    """Weather forecast metrics for a single calendar date."""
+
     date: str
     temp_max: float
     temp_min: float
@@ -21,6 +25,8 @@ class DailyForecast:
 
 @dataclass
 class ForecastSummary:
+    """Aggregated multi-day weather statistics and comfort classification."""
+
     city: str
     days_count: int
     avg_max_temp: float
@@ -31,6 +37,7 @@ class ForecastSummary:
 
 
 def load_sample_forecast() -> tuple[str, list[DailyForecast]]:
+    """Return a deterministic 5-day offline dataset for local testing."""
     logger.info("Loading built-in offline sample forecast dataset")
     data = [
         DailyForecast("2026-12-04", 9.5, 2.1, 0.0),
@@ -44,6 +51,19 @@ def load_sample_forecast() -> tuple[str, list[DailyForecast]]:
 
 
 def fetch_forecast(city: str, days: int = 5) -> tuple[str, list[DailyForecast]]:
+    """Geocode a city and fetch daily weather forecasts from Open-Meteo.
+
+    Args:
+        city: Name of the target city.
+        days: Number of forecast days to request (1 to 16).
+
+    Returns:
+        A tuple of ``(resolved_city_name, daily_forecasts)``.
+
+    Raises:
+        ValueError: If inputs are invalid or the city cannot be found.
+        httpx.HTTPError: If the upstream HTTP request fails.
+    """
     if not city.strip():
         logger.error("Rejected empty city query")
         raise ValueError("City name must not be empty.")
@@ -95,6 +115,18 @@ def fetch_forecast(city: str, days: int = 5) -> tuple[str, list[DailyForecast]]:
 
 
 def summarize_forecast(city: str, forecasts: list[DailyForecast]) -> ForecastSummary:
+    """Compute temperature extrema, average high, total rain, and comfort label.
+
+    Args:
+        city: Display name for the location.
+        forecasts: Non-empty sequence of daily forecast items.
+
+    Returns:
+        Aggregated :class:`ForecastSummary` statistics.
+
+    Raises:
+        ValueError: If ``forecasts`` is empty.
+    """
     if not forecasts:
         logger.error("Cannot summarize empty forecast list for city='%s'", city)
         raise ValueError("Forecast list cannot be empty.")
@@ -146,6 +178,18 @@ def summarize_forecast(city: str, forecasts: list[DailyForecast]) -> ForecastSum
 
 
 def export_csv(forecasts: list[DailyForecast], output_path: Path) -> Path:
+    """Write daily forecast rows to a UTF-8 CSV file.
+
+    Args:
+        forecasts: Non-empty list of daily forecasts.
+        output_path: Destination file path.
+
+    Returns:
+        The written ``output_path``.
+
+    Raises:
+        ValueError: If ``forecasts`` is empty.
+    """
     if not forecasts:
         logger.error("Refused CSV export because forecast list is empty")
         raise ValueError("Cannot export an empty forecast list.")
